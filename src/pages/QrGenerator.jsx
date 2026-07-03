@@ -69,7 +69,12 @@ export default function QrGenerator() {
   };
 
   const downloadPdf = () => {
-    const pdf = new jsPDF({ unit: 'mm', format: [100, 100] });
+    const pdf = new jsPDF({
+      unit: 'mm',
+      format: [100, 100],
+      compress: true,
+      putOnlyUsedFonts: true,
+    });
     pdf.addImage(dataUrl, 'PNG', 10, 10, 80, 80);
     pdf.save('ai-label-cropper-qr.pdf');
   };

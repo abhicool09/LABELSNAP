@@ -10,7 +10,7 @@
 import { loadPdf, renderPageToCanvas, getPageText } from './pdf-utils.js';
 import { detectAmazonLabel } from './amazon.js';
 import { UnsupportedLabelFormat } from './flipkart.js';
-import { createThermalPdf, createA4SheetPdf } from './layout.js';
+import { createOptimizedCroppedPdf } from './layout.js';
 
 const RENDER_SCALE = 4;
 
@@ -72,10 +72,7 @@ export async function cropAmazonPdfCompat(file, marketplace, layout, onProgress)
     );
   }
 
-  const blob =
-    layout === 'thermal'
-      ? createThermalPdf(croppedCanvases)
-      : createA4SheetPdf(croppedCanvases);
+  const blob = await createOptimizedCroppedPdf(file, detections, layout, croppedCanvases);
 
   return {
     blob,

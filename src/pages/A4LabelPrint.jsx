@@ -39,6 +39,7 @@ export default function A4LabelPrint() {
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState('');
   const [resultUrl, setResultUrl] = useState('');
+  const [resultSize, setResultSize] = useState(0);
 
   const selectedLabels = labels.filter((label) => label.selected);
 
@@ -56,6 +57,7 @@ export default function A4LabelPrint() {
       URL.revokeObjectURL(resultUrl);
       setResultUrl('');
     }
+    setResultSize(0);
 
     try {
       const additions = [];
@@ -69,6 +71,8 @@ export default function A4LabelPrint() {
               id: `${file.name}-${file.lastModified}-${pageNumber}-${crypto.randomUUID()}`,
               name: pdf.numPages > 1 ? `${file.name} · page ${pageNumber}` : file.name,
               source: file.name,
+              sourceKey: `${file.name}-${file.lastModified}-${file.size}`,
+              sourceBytes: file.size,
               canvas,
               preview: canvas.toDataURL('image/jpeg', 0.75),
               selected: true,
@@ -81,6 +85,8 @@ export default function A4LabelPrint() {
             id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
             name: file.name,
             source: file.name,
+            sourceKey: `${file.name}-${file.lastModified}-${file.size}`,
+            sourceBytes: file.size,
             canvas,
             preview: canvas.toDataURL('image/jpeg', 0.78),
             selected: true,
@@ -106,9 +112,17 @@ export default function A4LabelPrint() {
     setIsGenerating(true);
     setError('');
     try {
-      const blob = createA4SheetPdf(selectedLabels.map((label) => label.canvas));
+      const sourceSizes = new Map(
+        selectedLabels.map((label) => [label.sourceKey || label.id, label.sourceBytes || 0]),
+      );
+      const targetBytes = Array.from(sourceSizes.values()).reduce((total, size) => total + size, 0);
+      const blob = createA4SheetPdf(
+        selectedLabels.map((label) => label.canvas),
+        { targetBytes },
+      );
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       setResultUrl(URL.createObjectURL(blob));
+      setResultSize(blob.size);
     } catch (err) {
       setError(err.message || 'Unable to create the A4 PDF.');
     } finally {
@@ -121,16 +135,19 @@ export default function A4LabelPrint() {
       label.id === id ? { ...label, selected: !label.selected } : label
     )));
     setResultUrl('');
+    setResultSize(0);
   };
 
   const removeLabel = (id) => {
     setLabels((current) => current.filter((label) => label.id !== id));
     setResultUrl('');
+    setResultSize(0);
   };
 
   const selectAll = (selected) => {
     setLabels((current) => current.map((label) => ({ ...label, selected })));
     setResultUrl('');
+    setResultSize(0);
   };
 
   return (
@@ -197,7 +214,7 @@ export default function A4LabelPrint() {
               <div className="a4-picker-actions">
                 <button type="button" onClick={() => selectAll(true)}>Select all</button>
                 <button type="button" onClick={() => selectAll(false)}>Clear</button>
-                <button type="button" onClick={() => setLabels([])}>Remove all</button>
+                <button type="button" onClick={() => { setLabels([]); setResultUrl(''); setResultSize(0); }}>Remove all</button>
               </div>
             </div>
 
@@ -233,9 +250,12 @@ export default function A4LabelPrint() {
                 {isGenerating ? 'Creating A4 PDF…' : `Create A4 PDF (${selectedLabels.length} labels)`}
               </button>
               {resultUrl && (
-                <a className="btn-success" href={resultUrl} download="ai-label-cropper-labels-a4.pdf">
-                  Download A4 PDF
-                </a>
+                <>
+                  <a className="btn-success" href={resultUrl} download="ai-label-cropper-labels-a4.pdf">
+                    Download A4 PDF
+                  </a>
+                  <span className="text-muted">Optimized PDF: {formatSize(resultSize)}</span>
+                </>
               )}
             </div>
           </div>

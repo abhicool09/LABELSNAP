@@ -552,7 +552,13 @@ export default function LabelStudio() {
       const columns = Math.max(1, Math.floor((210 - sheetMargin * 2 + gap) / (design.canvas.width + gap)));
       const rowsPerSheet = Math.max(1, Math.floor((297 - sheetMargin * 2 + gap) / (design.canvas.height + gap)));
       const capacity = columns * rowsPerSheet;
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const pdf = new jsPDF({
+        unit: 'mm',
+        format: 'a4',
+        orientation: 'portrait',
+        compress: true,
+        putOnlyUsedFonts: true,
+      });
       for (let index = 0; index < rows.length; index += 1) {
         if (index > 0 && index % capacity === 0) pdf.addPage('a4', 'portrait');
         const slot = index % capacity;

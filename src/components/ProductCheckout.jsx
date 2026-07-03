@@ -123,7 +123,7 @@ export default function ProductCheckout({ productId }) {
             <button className="checkout-close" type="button" onClick={() => setOpen(false)} disabled={paying} aria-label="Close checkout">×</button>
             <span className="eyebrow">Secure Cashfree checkout</span>
             <h2 id={`checkout-${productId}`}>{product.name}</h2>
-            <p className="checkout-summary">{price} per pack · prepaid shipping through Shiprocket</p>
+            <p className="checkout-summary">{price} per pack including prepaid Shiprocket shipping</p>
 
             <form onSubmit={startPayment}>
               <div className="checkout-grid">

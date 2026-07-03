@@ -7,8 +7,8 @@ LabelSnap now contains real Cashfree Payment Gateway and Shiprocket API integrat
 Copy every variable from `.env.example` into Vercel Project Settings → Environment Variables.
 
 - Start with `CASHFREE_ENV=sandbox`.
-- Product prices are per pack in INR.
-- Cashfree currently collects the configured product total. Shiprocket courier charges are billed to your Shiprocket account, so include any shipping allowance you want to recover in the configured product price.
+- Product prices are per pack in INR and include prepaid shipping. The current shipped totals are `PRODUCT_4X6_PRICE=370` and `PRODUCT_3X5_PRICE=320`.
+- Cashfree collects the configured product total. Shiprocket courier charges are billed to your Shiprocket account, so do not add a separate shipping charge unless you also update the displayed product price.
 - Package dimensions and weight must describe one packed unit ready for courier collection.
 - `SHIPROCKET_PICKUP_LOCATION` must exactly match the pickup-location nickname in your Shiprocket account.
 

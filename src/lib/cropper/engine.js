@@ -9,7 +9,7 @@ import { loadPdf, renderPageToCanvas, getPageRects, getPageText } from './pdf-ut
 import { detectFlipkartLabel, UnsupportedLabelFormat } from './flipkart.js';
 import { detectMeeshoLabel } from './meesho.js';
 import { detectAmazonLabel } from './amazon.js';
-import { createThermalPdf, createA4SheetPdf } from './layout.js';
+import { createOptimizedCroppedPdf } from './layout.js';
 
 export { UnsupportedLabelFormat };
 
@@ -105,10 +105,7 @@ export async function cropPdf(file, marketplace, layout, onProgress) {
   }
 
   // ── 3. Generate output PDF ────────────────────────────────────────────────
-  const blob =
-    layout === 'thermal'
-      ? createThermalPdf(croppedCanvases)
-      : createA4SheetPdf(croppedCanvases);
+  const blob = await createOptimizedCroppedPdf(file, detections, layout, croppedCanvases);
 
   return { blob, pageCount: croppedCanvases.length, detections };
 }

@@ -4,6 +4,7 @@ const PRODUCT_DEFINITIONS = {
   'thermal-4x6': {
     name: '4 × 6 inch thermal labels',
     sku: 'LABEL-4X6',
+    defaultPrice: 370,
     priceEnv: 'PRODUCT_4X6_PRICE',
     weightEnv: 'PRODUCT_4X6_WEIGHT_KG',
     lengthEnv: 'PRODUCT_4X6_PACKAGE_LENGTH_CM',
@@ -13,6 +14,7 @@ const PRODUCT_DEFINITIONS = {
   'thermal-3x5': {
     name: '3 × 5 inch thermal labels',
     sku: 'LABEL-3X5',
+    defaultPrice: 320,
     priceEnv: 'PRODUCT_3X5_PRICE',
     weightEnv: 'PRODUCT_3X5_WEIGHT_KG',
     lengthEnv: 'PRODUCT_3X5_PACKAGE_LENGTH_CM',
@@ -29,7 +31,7 @@ function positiveNumber(name) {
 export function getCatalog({ requireConfigured = false } = {}) {
   const products = Object.fromEntries(
     Object.entries(PRODUCT_DEFINITIONS).map(([id, definition]) => {
-      const price = positiveNumber(definition.priceEnv);
+      const price = positiveNumber(definition.priceEnv) || definition.defaultPrice;
       const weight = positiveNumber(definition.weightEnv);
       const length = positiveNumber(definition.lengthEnv);
       const breadth = positiveNumber(definition.breadthEnv);
@@ -61,4 +63,3 @@ export function getProduct(productId) {
   }
   return product;
 }
-

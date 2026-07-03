@@ -55,7 +55,13 @@ export default function LabelMaker({ templateKey }) {
 
   const exportPdf = () => {
     const [width, height] = template.size;
-    const pdf = new jsPDF({ unit: 'mm', format: [width, height], orientation: width > height ? 'landscape' : 'portrait' });
+    const pdf = new jsPDF({
+      unit: 'mm',
+      format: [width, height],
+      orientation: width > height ? 'landscape' : 'portrait',
+      compress: true,
+      putOnlyUsedFonts: true,
+    });
     for (let page = 0; page < copies; page += 1) {
       if (page) pdf.addPage([width, height], width > height ? 'landscape' : 'portrait');
       pdf.setDrawColor(accent);

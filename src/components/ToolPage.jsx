@@ -5,6 +5,13 @@ import AdBanner from './AdBanner';
 import SEO from './SEO';
 import { cropPdf } from '../lib/cropper/engine';
 
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export default function ToolPage({
   title,
   subtitle,
@@ -97,6 +104,8 @@ export default function ToolPage({
         pageCount: output.pageCount,
         labelCount: output.detections.length,
         filename: `cropped-${marketplace}-${layout}.pdf`,
+        outputSize: output.blob.size,
+        originalSize: file.size,
       });
     } catch (err) {
       setError(err.message || 'An error occurred during processing.');
@@ -184,7 +193,12 @@ export default function ToolPage({
           <div className="result-container mt-6">
             <div className="success-banner">
               <span className="icon">OK</span>
-              <p>Successfully created {result.labelCount} cropped pages.</p>
+              <p>
+                Successfully created {result.labelCount} cropped pages.
+                {result.outputSize && result.originalSize
+                  ? ` Optimized PDF: ${formatFileSize(result.outputSize)} (original ${formatFileSize(result.originalSize)}).`
+                  : ''}
+              </p>
             </div>
             <a
               href={result.downloadUrl}
