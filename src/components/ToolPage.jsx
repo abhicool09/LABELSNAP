@@ -12,6 +12,12 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function formatSizeChange(original, output) {
+  const percent = Math.abs((output / original - 1) * 100).toFixed(1);
+  if (percent === '0.0') return 'about the same size';
+  return `${percent}% ${output > original ? 'larger' : 'smaller'}`;
+}
+
 export default function ToolPage({
   title,
   subtitle,
@@ -196,7 +202,7 @@ export default function ToolPage({
               <p>
                 Successfully created {result.labelCount} cropped pages.
                 {result.outputSize && result.originalSize
-                  ? ` Optimized PDF: ${formatFileSize(result.outputSize)} (original ${formatFileSize(result.originalSize)}).`
+                  ? ` Output PDF: ${formatFileSize(result.outputSize)} (original ${formatFileSize(result.originalSize)}, ${formatSizeChange(result.originalSize, result.outputSize)}).`
                   : ''}
               </p>
             </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
-import { createA4SheetPdf } from '../lib/cropper/layout';
+import { createOptimizedA4Sheet } from '../lib/cropper/layout';
 import { loadPdf, renderPageToCanvas } from '../lib/cropper/pdf-utils';
 
 function formatSize(bytes) {
@@ -71,6 +71,8 @@ export default function A4LabelPrint() {
               id: `${file.name}-${file.lastModified}-${pageNumber}-${crypto.randomUUID()}`,
               name: pdf.numPages > 1 ? `${file.name} · page ${pageNumber}` : file.name,
               source: file.name,
+              file,
+              pageNumber,
               sourceKey: `${file.name}-${file.lastModified}-${file.size}`,
               sourceBytes: file.size,
               canvas,
@@ -116,10 +118,7 @@ export default function A4LabelPrint() {
         selectedLabels.map((label) => [label.sourceKey || label.id, label.sourceBytes || 0]),
       );
       const targetBytes = Array.from(sourceSizes.values()).reduce((total, size) => total + size, 0);
-      const blob = createA4SheetPdf(
-        selectedLabels.map((label) => label.canvas),
-        { targetBytes },
-      );
+      const blob = await createOptimizedA4Sheet(selectedLabels, targetBytes);
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       setResultUrl(URL.createObjectURL(blob));
       setResultSize(blob.size);
@@ -254,7 +253,7 @@ export default function A4LabelPrint() {
                   <a className="btn-success" href={resultUrl} download="ai-label-cropper-labels-a4.pdf">
                     Download A4 PDF
                   </a>
-                  <span className="text-muted">Optimized PDF: {formatSize(resultSize)}</span>
+                  <span className="text-muted">Output PDF: {formatSize(resultSize)}</span>
                 </>
               )}
             </div>

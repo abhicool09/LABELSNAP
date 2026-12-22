@@ -1,12 +1,11 @@
 import { jsPDF } from 'jspdf';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
 const THERMAL_WIDTH = 288;
 const THERMAL_HEIGHT = 432;
 const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
 const POINTS_PER_INCH = 72;
-const MIN_TARGET_BYTES = 48 * 1024;
 
 const RASTER_PRESETS = [
   { dpi: 203, quality: 0.82, compression: 'MEDIUM' },
@@ -29,10 +28,24 @@ export async function createOptimizedCroppedPdf(sourceFile, detections, layout, 
   if (!sourceFile) throw new Error('No source PDF provided');
   if (!detections?.length) throw new Error('No crop detections provided');
 
+  const labels = detections.map(({ pageNumber, box }) => {
+    if (!box) throw new Error('Crop detection is missing a box');
+    return { pageNumber, box, file: sourceFile };
+  });
+  return optimizeLabels(labels, layout, fallbackCanvases, sourceFile.size);
+}
+
+export function createOptimizedA4Sheet(labels, targetBytes) {
+  const canvases = labels.map(label => label.canvas);
+  if (!labels.every(label => label.file)) return createA4SheetPdf(canvases, { targetBytes });
+  return optimizeLabels(labels, 'a4', canvases, targetBytes);
+}
+
+async function optimizeLabels(labels, layout, fallbackCanvases, originalSize) {
   let sourceBlob = null;
   try {
-    sourceBlob = await createSourcePdf(sourceFile, detections, layout);
-    if (!sourceFile.size || sourceBlob.size <= sourceFile.size) return sourceBlob;
+    sourceBlob = await createSourcePdf(labels, layout);
+    if (!originalSize || sourceBlob.size <= originalSize) return sourceBlob;
   } catch (error) {
     console.warn('Source-PDF crop output unavailable; using compressed raster PDF.', error);
   }
@@ -42,8 +55,8 @@ export async function createOptimizedCroppedPdf(sourceFile, detections, layout, 
     throw new Error('No fallback canvases available for compressed PDF output');
   }
 
-  const targetBytes = sourceFile.size
-    ? Math.max(MIN_TARGET_BYTES, Math.floor(sourceFile.size * 0.92))
+  const targetBytes = originalSize
+    ? Math.floor(originalSize * 0.92)
     : undefined;
   const fallbackBlob = layout === 'thermal'
     ? createThermalPdf(fallbackCanvases, { targetBytes })
@@ -54,7 +67,7 @@ export async function createOptimizedCroppedPdf(sourceFile, detections, layout, 
 }
 
 function createRasterPdf(croppedCanvases, layout, options = {}) {
-  const targetBytes = options.targetBytes ? Math.max(MIN_TARGET_BYTES, options.targetBytes) : 0;
+  const targetBytes = options.targetBytes || 0;
   let smallestBlob = null;
   const presets = targetBytes ? RASTER_PRESETS : [RASTER_PRESETS[0]];
 
@@ -109,15 +122,24 @@ function createJsPdf(layout) {
   });
 }
 
-async function createSourcePdf(sourceFile, detections, layout) {
-  const sourceBytes = await sourceFile.arrayBuffer();
-  const sourceDoc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
-  const outputDoc = await PDFDocument.create();
-  const pages = sourceDoc.getPages();
+async function createSourcePdf(labels, layout) {
+  const outputDoc = await PDFDocument.create({ updateMetadata: false });
+  const groups = new Map();
+  labels.forEach((label, index) => {
+    if (!groups.has(label.file)) groups.set(label.file, []);
+    groups.get(label.file).push({ ...label, index });
+  });
+  const embeddedPages = [];
+  for (const [file, group] of groups) {
+    const pages = await embedLabels(outputDoc, file, group);
+    group.forEach(({ index }, i) => { embeddedPages[index] = pages[i]; });
+  }
+  return arrangeLabels(outputDoc, embeddedPages, layout);
+}
 
+async function arrangeLabels(outputDoc, embeddedPages, layout) {
   if (layout === 'thermal') {
-    for (const detection of detections) {
-      const embeddedPage = await embedDetection(outputDoc, pages, detection);
+    for (const embeddedPage of embeddedPages) {
       const page = outputDoc.addPage([THERMAL_WIDTH, THERMAL_HEIGHT]);
       drawEmbeddedPageFit(page, embeddedPage, 0, 0, THERMAL_WIDTH, THERMAL_HEIGHT, 6, false, THERMAL_HEIGHT);
     }
@@ -126,10 +148,10 @@ async function createSourcePdf(sourceFile, detections, layout) {
     const cellHeight = A4_HEIGHT / 2;
     let page = null;
 
-    for (let i = 0; i < detections.length; i++) {
+    for (let i = 0; i < embeddedPages.length; i++) {
       if (i % 4 === 0) page = outputDoc.addPage([A4_WIDTH, A4_HEIGHT]);
 
-      const embeddedPage = await embedDetection(outputDoc, pages, detections[i]);
+      const embeddedPage = embeddedPages[i];
       const slot = i % 4;
       const col = slot % 2;
       const row = Math.floor(slot / 2);
@@ -147,31 +169,86 @@ async function createSourcePdf(sourceFile, detections, layout) {
     }
   }
 
-  const bytes = await outputDoc.save({
-    addDefaultPage: false,
-    objectsPerTick: 50,
-    useObjectStreams: true,
-  });
-  return new Blob([bytes], { type: 'application/pdf' });
+  // Embedding leaves the original content streams alongside the new forms.
+  // Copy only reachable objects, keeping shared resources across output pages.
+  const compact = await PDFDocument.create({ updateMetadata: false });
+  const pages = await compact.copyPages(outputDoc, outputDoc.getPageIndices());
+  for (const page of pages) compact.addPage(page);
+  compactBinaryImages(compact.context);
+  return new Blob([await compact.save()], { type: 'application/pdf' });
 }
 
-async function embedDetection(outputDoc, sourcePages, detection) {
-  const sourcePage = sourcePages[(detection.pageNumber || 1) - 1];
-  if (!sourcePage) throw new Error(`Source page ${detection.pageNumber} not found`);
+// Some generators encode black-and-white barcodes as 24-bit RGB.
+// Only repack plain images whose pixels are exactly black or white.
+function compactBinaryImages(context) {
+  for (const [ref, stream] of context.enumerateIndirectObjects()) {
+    if (!(stream instanceof PDFRawStream)) continue;
+    const get = key => stream.dict.get(PDFName.of(key));
+    if (get('Subtype') !== PDFName.of('Image') ||
+        get('Filter') !== PDFName.of('FlateDecode') ||
+        get('ColorSpace') !== PDFName.of('DeviceRGB') ||
+        get('BitsPerComponent')?.toString() !== '8' ||
+        ['DecodeParms', 'Decode', 'Mask', 'SMask', 'ImageMask'].some(get)) continue;
 
-  const rotation = sourcePage.getRotation().angle % 360;
-  if (rotation !== 0) {
-    throw new Error('Rotated source PDFs use raster compression for safer output.');
+    const width = Number(get('Width'));
+    const height = Number(get('Height'));
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) ||
+        width <= 0 || height <= 0 || width * height > 4000000) continue;
+
+    const length = width * height * 3;
+    const rgb = decodePDFRawStream(stream).getBytes(length + 1);
+    if (rgb.length !== length) continue;
+    const bits = packBinaryPixels(rgb, width, height);
+    if (!bits) continue;
+
+    const image = context.flateStream(bits);
+    if (image.contents.length >= stream.contents.length) continue;
+    for (const [key, value] of stream.dict.entries()) {
+      if (key !== PDFName.of('Length')) image.dict.set(key, value);
+    }
+    image.dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceGray'));
+    image.dict.set(PDFName.of('BitsPerComponent'), context.obj(1));
+    context.assign(ref, image);
   }
+}
 
-  const { width: pageWidth, height: pageHeight } = sourcePage.getSize();
-  const bounds = toPdfLibBounds(detection.box, pageWidth, pageHeight);
-  return outputDoc.embedPage(sourcePage, bounds);
+function packBinaryPixels(rgb, width, height) {
+  // Each PDF scanline starts on a byte boundary.
+  const stride = Math.ceil(width / 8);
+  const bits = new Uint8Array(stride * height);
+  let i = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, i += 3) {
+      const v = rgb[i];
+      if ((v !== 0 && v !== 255) || rgb[i + 1] !== v || rgb[i + 2] !== v) return null;
+      if (v) bits[y * stride + (x >> 3)] |= 128 >> (x & 7);
+    }
+  }
+  return bits;
+}
+
+async function embedLabels(outputDoc, file, detections) {
+  const source = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+  const pages = detections.map(({ pageNumber = 1 }) => source.getPage(pageNumber - 1));
+  const bounds = pages.map((page, index) => {
+    if (page.getRotation().angle % 360 !== 0) {
+      throw new Error('Rotated source PDFs use raster compression for safer output.');
+    }
+    if (!detections[index].box) {
+      // Whole-page A4 printing must include visible form fields and annotations.
+      if (page.node.Annots()?.size()) throw new Error('Render annotated pages with PDF.js.');
+      const { x, y, width, height } = page.getCropBox();
+      return { left: x, bottom: y, right: x + width, top: y + height };
+    }
+    const { width, height } = page.getSize();
+    return toPdfLibBounds(detections[index].box, width, height);
+  });
+
+  // One copier per input PDF so shared fonts and images are embedded once.
+  return outputDoc.embedPages(pages, bounds);
 }
 
 function toPdfLibBounds(box, pageWidth, pageHeight) {
-  if (!box) throw new Error('Crop detection is missing a box');
-
   const left = clamp(box.x0, 0, pageWidth);
   const right = clamp(box.x1, left, pageWidth);
   const top = clamp(pageHeight - box.top, 0, pageHeight);
