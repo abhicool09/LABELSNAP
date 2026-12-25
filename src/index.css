@@ -192,7 +192,33 @@ h3 {
 }
 .navbar__logo-tag { fill: var(--color-blue); }
 .navbar__logo:hover .navbar__logo-mark svg { transform: rotate(-7deg) scale(1.05); }
+.navbar__wordmark {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
 .navbar__logo-text { line-height: 1; }
+.navbar__credit {
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--color-text-muted);
+}
+.navbar__credit strong { color: var(--color-brand-hover); }
+@media (min-width: 960px) {
+  .navbar__wordmark {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+  .navbar__credit {
+    border-left: 1px solid var(--color-border);
+    padding-left: 1rem;
+    font-size: 0.75rem;
+  }
+  .navbar__credit strong { display: block; }
+}
 
 .navbar__links {
   display: none;

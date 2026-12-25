@@ -58,7 +58,10 @@ export default function Layout({ children }) {
                 <path d="M17.5 11 L12.8 16.8 H15.8 L14.5 21 L19.2 15.2 H16.2 L17.5 11 Z" fill="#ffffff" />
               </svg>
             </span>
-            <span className="navbar__logo-text">AI Label Cropper</span>
+            <span className="navbar__wordmark">
+              <span className="navbar__logo-text">AI Label Cropper</span>
+              <span className="navbar__credit">Made with love by <strong>Abhishek Tondare</strong></span>
+            </span>
           </Link>
 
           <div className="navbar__links">
