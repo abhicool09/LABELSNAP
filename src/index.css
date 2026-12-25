@@ -593,6 +593,13 @@ h3 {
 .footer__link:hover {
   color: var(--color-primary);
 }
+.footer__credit {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+.footer__credit strong {
+  color: var(--color-primary);
+}
 .footer__bottom {
   border-top: 1px solid var(--color-border);
   padding-top: 1.5rem;

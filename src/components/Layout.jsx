@@ -241,6 +241,7 @@ export default function Layout({ children }) {
           </div>
           <div className="footer__bottom">
             (c) {new Date().getFullYear()} <span className="text-blue">AI Label Cropper</span>. All rights reserved. Free shipping label crop tool for Indian e-commerce sellers.
+            <div className="footer__credit">Made with love by <strong>Abhishek Tondare</strong></div>
           </div>
         </div>
       </footer>
